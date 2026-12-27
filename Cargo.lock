@@ -827,6 +827,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "modem-log"
+version = "0.1.0"
+dependencies = [
+ "lexopt",
+ "libc",
+]
+
+[[package]]
 name = "multimap"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

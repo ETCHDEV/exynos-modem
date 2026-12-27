@@ -1,0 +1,18 @@
+# Records the diagnostic log of the modem as text. It is not enabled, as it needs
+# power and can contain phone numbers, SIM card data and positions.
+#
+#   now:             systemctl start modem-log
+#   each boot:       systemctl enable modem-log
+#   for one boot:    systemd.wants=modem-log.service on the kernel command line
+[Unit]
+Description=Diagnostic log of the Exynos modem
+
+[Service]
+ExecStart=/usr/bin/modem-log --output /var/log/modem/modem.log --size 256
+LogsDirectory=modem
+LogsDirectoryMode=0700
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

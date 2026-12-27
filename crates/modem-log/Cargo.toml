@@ -1,0 +1,16 @@
+[package]
+name = "modem-log"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+repository = "ssh://git@git.deusch.me:222/pixel-mainline/exynos-modem.git"
+description = "Record the diagnostic log of the Exynos modem and print it as text"
+
+[[bin]]
+name = "modem-log"
+path = "src/main.rs"
+
+[dependencies]
+# Tiny zero-dependency argument parser, as in sit-proxy and exynos-modem.
+lexopt = "0.3"
+libc = "0.2"
