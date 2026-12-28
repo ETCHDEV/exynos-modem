@@ -1,0 +1,10 @@
+[package]
+name = "modem-suspend"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Suspend the system, and go back to sleep when the modem only saved its settings"
+
+[dependencies]
+samsung-sit = { path = "../samsung-sit" }
+sit-client = { path = "../sit-client" }

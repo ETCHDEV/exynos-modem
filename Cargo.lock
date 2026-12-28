@@ -841,6 +841,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "modem-suspend"
+version = "0.1.0"
+dependencies = [
+ "samsung-sit",
+ "sit-client",
+]
+
+[[package]]
 name = "multimap"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
