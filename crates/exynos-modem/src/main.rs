@@ -107,7 +107,7 @@ CP and serves rfs + oem on their default nodes.
       --oem-ml-dev PATH        modem-ML node        (default /dev/umts_oem2)
       --oem-gipc-dev PATH      GEMS GIPC node       (default /dev/umts_oem3)
       --uecap-dir PATH    UE-cap config directory   (default uecapconfig in the firmware
-                          directory of the modem, e.g. /lib/firmware/google/s5300)
+                          directory of the modem, e.g. /lib/firmware/samsung/s5300)
       --property-dir PATH  directory of files answering the CP's property
                           reads, one per property name
                           (default /run/exynos-modem/properties)

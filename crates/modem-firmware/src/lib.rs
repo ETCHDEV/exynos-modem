@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Finds the firmware directory of the modem in this device.
 //!
-//! The firmware packages install to `google/<model>`, for example
-//! `google/s5300`. The model comes from the device tree, which is complete
+//! The firmware packages install to `samsung/<model>`, for example
+//! `samsung/s5300`. The model comes from the device tree, which is complete
 //! before the driver binds, and which the driver itself goes by.
 
 use std::fs;
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 const DEVICE_TREE: &str = "/sys/firmware/devicetree/base";
-const FIRMWARE: &str = "/lib/firmware/google";
+const FIRMWARE: &str = "/lib/firmware/samsung";
 /// For a kernel whose device tree does not name the modem.
 const DEFAULT_MODEL: &str = "s5400";
 
