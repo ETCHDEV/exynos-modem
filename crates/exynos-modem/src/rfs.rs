@@ -41,6 +41,22 @@ const FRAME_MAX: usize = 4096;
 const IO_READ: u32 = 1;
 const IO_WRITE: u32 = 2;
 
+/// Keeps the system awake while the modem writes a file. The daemon is frozen
+/// for a system sleep, and a modem 5400 does not recover from a transfer that
+/// stops in the middle: it asks for the next one, but then sends no data until
+/// it is booted again. The lock runs out by itself if the modem goes away.
+const WAKE_LOCK: &str = "exynos-modem-rfs";
+const WAKE_LOCK_NS: u64 = 5_000_000_000;
+
+fn stay_awake(awake: bool) {
+    // Fails without CONFIG_PM_WAKELOCKS, nothing else to do then
+    let _ = if awake {
+        std::fs::write("/sys/power/wake_lock", format!("{WAKE_LOCK} {WAKE_LOCK_NS}"))
+    } else {
+        std::fs::write("/sys/power/wake_unlock", WAKE_LOCK)
+    };
+}
+
 fn le16(b: &[u8]) -> u16 {
     u16::from_le_bytes([b[0], b[1]])
 }
@@ -315,6 +331,7 @@ impl Rfs {
                     }
                     self.read_step(fid);
                 } else if iotype == IO_WRITE {
+                    stay_awake(true);
                     // Into a .part; RFS_CLOSE renames it over our copy, so an
                     // interrupted write is never served back to the CP.
                     //
@@ -389,17 +406,42 @@ impl Rfs {
                 if n < 0x14 {
                     return;
                 }
+                let status = le32(&f[8..]);
                 let fid = le32(&f[0xc..]);
-                if !self.files.contains_key(&fid) {
+                let Some(e) = self.files.get_mut(&fid) else {
+                    return;
+                };
+                // The CP gives up on a transfer that stalls, which a system
+                // sleep in the middle of one is enough for, and reports it
+                // under the old token once the next transfer has started.
+                // Taking that for data asked for every chunk twice from then
+                // on and stored the image with each one repeated. It must not
+                // be answered either: a modem 5400 crashed 3 seconds after an
+                // OP_STATUS for it.
+                let current = token == e.token && e.wfd.is_some();
+                if status != 0 {
+                    eprintln!("rfs: the modem gave up writing fid={} (status {})", fid, status);
+                    if current {
+                        e.wfd = None;
+                        stay_awake(false);
+                    }
+                    return;
+                }
+                if !current {
+                    eprintln!("rfs: ignoring stale write data for fid={}", fid);
                     return;
                 }
                 let mut clen = le32(&f[0x10..]) as usize;
                 if 0x14 + clen > n {
                     clen = n - 0x14;
                 }
-                let e = self.files.get_mut(&fid).unwrap();
                 if let Some(w) = e.wfd.as_mut() {
-                    let _ = w.write_all(&f[0x14..0x14 + clen]);
+                    if let Err(err) = w.write_all(&f[0x14..0x14 + clen]) {
+                        eprintln!("rfs: cannot store fid={}: {}", fid, err);
+                        e.wfd = None;
+                        stay_awake(false);
+                        return;
+                    }
                 }
                 e.woff += clen as i64;
                 e.wremain -= clen as i64;
@@ -431,6 +473,7 @@ impl Rfs {
                         None => eprintln!("rfs:   write done fid={} ({} bytes)", fid, woff),
                     }
                     self.op_status(token, fid, 0);
+                    stay_awake(false);
                 }
             }
             RFS_CLOSE => {
@@ -656,5 +699,55 @@ mod tests {
         );
         std::fs::remove_dir_all(&root).ok();
         std::fs::remove_file(root.with_extension("dev")).ok();
+    }
+
+    /// Recorded on hardware: the system slept in the middle of transfer 5, and
+    /// the CP reported it as failed right after it had asked for transfer 6.
+    #[test]
+    fn a_late_failure_does_not_disturb_the_next_write() {
+        use std::os::fd::OwnedFd;
+        use std::os::unix::net::UnixStream;
+
+        let root = std::env::temp_dir().join(format!("rfs-late-failure-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (local, mut peer) = UnixStream::pair().unwrap();
+        peer.set_nonblocking(true).unwrap();
+        let dev: OwnedFd = local.into();
+        let mut rfs = Rfs::new(dev.into(), Store::new(root.clone()), false);
+        let words = |w: &[u32]| w.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+        let image: Vec<u8> = (0..2 * CHUNK).map(|i| (i % 251) as u8).collect();
+        let request = words(&[1, 0, image.len() as u32, IO_WRITE]);
+        let chunk = |n: usize| {
+            let mut body = words(&[0, 1, CHUNK as u32]);
+            body.extend(&image[n * CHUNK..(n + 1) * CHUNK]);
+            body
+        };
+
+        rfs.handle(&frame(RFS_IO_REQUEST, 5, &request));
+        rfs.handle(&frame(RFS_WRITE, 5, &chunk(0)));
+        rfs.handle(&frame(RFS_IO_REQUEST, 6, &request));
+        rfs.handle(&frame(RFS_WRITE, 5, &words(&[6, 1, 0])));
+        rfs.handle(&frame(RFS_WRITE, 6, &chunk(0)));
+        rfs.handle(&frame(RFS_WRITE, 6, &chunk(1)));
+
+        let mut sent = Vec::new();
+        let _ = peer.read_to_end(&mut sent);
+        let ask = |token, off| frame(RFS_WRITE, token, &words(&[1, off, CHUNK as u32]));
+        let done = frame(RFS_OP_STATUS, 6, &words(&[0, 1, 0]));
+        let chunk_len = CHUNK as u32;
+        assert_eq!(
+            sent,
+            [ask(5, 0), ask(5, chunk_len), ask(6, 0), ask(6, chunk_len), done].concat()
+        );
+        let path = Store::new(root.clone())
+            .read_path(Kind::Efs, "nv_normal.bin")
+            .unwrap();
+        assert_eq!(std::fs::read(path).unwrap(), image);
+
+        // A failure of the transfer in progress must not commit anything.
+        rfs.handle(&frame(RFS_IO_REQUEST, 7, &request));
+        rfs.handle(&frame(RFS_WRITE, 7, &words(&[6, 1, 0])));
+        assert!(rfs.files[&1].wfd.is_none());
+        std::fs::remove_dir_all(&root).ok();
     }
 }
