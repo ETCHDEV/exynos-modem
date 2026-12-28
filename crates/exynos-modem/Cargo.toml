@@ -11,6 +11,7 @@ name = "exynos-modem"
 path = "src/main.rs"
 
 [dependencies]
+modem-firmware = { path = "../modem-firmware" }
 prost = "0.14"
 # Tiny zero-dependency argument parser -- keeps the static binary small (clap's
 # derive would dominate the ~400 KB image).

@@ -1,0 +1,7 @@
+[package]
+name = "modem-firmware"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+repository = "ssh://git@git.deusch.me:222/pixel-mainline/exynos-modem.git"
+description = "Find the firmware directory of the Exynos modem in this device"

@@ -47,7 +47,6 @@ const DEFAULT_OEM_DEV: &str = "/dev/umts_oem1";
 const DEFAULT_RADIOEXT_DEV: &str = "/dev/umts_oem0";
 const DEFAULT_OEM_ML_DEV: &str = "/dev/umts_oem2";
 const DEFAULT_GIPC_DEV: &str = "/dev/umts_oem3";
-const DEFAULT_UECAP_DIR: &str = "/vendor/firmware/uecapconfig";
 /// Where the CP's property reads are answered from; see `oem::Oem::property`.
 const DEFAULT_PROPERTY_DIR: &str = "/run/exynos-modem/properties";
 
@@ -107,7 +106,8 @@ CP and serves rfs + oem on their default nodes.
       --oem-radioext-dev PATH  radioext/coex node   (default /dev/umts_oem0)
       --oem-ml-dev PATH        modem-ML node        (default /dev/umts_oem2)
       --oem-gipc-dev PATH      GEMS GIPC node       (default /dev/umts_oem3)
-      --uecap-dir PATH    UE-cap config directory   (default /vendor/firmware/uecapconfig)
+      --uecap-dir PATH    UE-cap config directory   (default uecapconfig in the firmware
+                          directory of the modem, e.g. /lib/firmware/google/s5300)
       --property-dir PATH  directory of files answering the CP's property
                           reads, one per property name
                           (default /run/exynos-modem/properties)
@@ -130,7 +130,7 @@ fn parse_args() -> Config {
         radioext: Dev::Default,
         oem_ml: Dev::Default,
         gipc: Dev::Default,
-        uecap_dir: PathBuf::from(DEFAULT_UECAP_DIR),
+        uecap_dir: modem_firmware::dir().join("uecapconfig"),
         prop_dir: PathBuf::from(DEFAULT_PROPERTY_DIR),
         verbose: false,
     };

@@ -33,7 +33,7 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// The default writable root. `/var/lib` is on the (writable) rootfs; the
 /// vendor partitions this mirrors are not writable by us.
@@ -73,11 +73,11 @@ impl Kind {
     /// partial write from it is what keeps the CP's own updates a valid image
     /// rather than a truncated one. The Android mount points are kept for a
     /// rootfs that has them.
-    fn vendor(self) -> &'static [&'static str] {
+    fn vendor(self) -> Vec<PathBuf> {
         match self {
-            Kind::Efs => &["/mnt/vendor/efs", "/lib/firmware/google/s5400/efs"],
-            Kind::Replay => &["/mnt/vendor/modem_userdata/replay"],
-            _ => &[],
+            Kind::Efs => vec!["/mnt/vendor/efs".into(), modem_firmware::dir().join("efs")],
+            Kind::Replay => vec!["/mnt/vendor/modem_userdata/replay".into()],
+            _ => Vec::new(),
         }
     }
 }
@@ -110,7 +110,7 @@ impl Store {
         let vendor = kind
             .vendor()
             .iter()
-            .map(|root| Path::new(root).join(name))
+            .map(|root| root.join(name))
             .find(|p| p.is_file());
         newest(own, vendor)
     }

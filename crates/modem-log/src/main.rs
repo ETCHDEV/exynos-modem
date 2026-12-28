@@ -17,7 +17,8 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 const PORT: &str = "/dev/wwan0dm0";
-const FIRMWARE: &str = "/lib/firmware/google/s5400/modem/images/default/modem.bin";
+/// Below the firmware directory of the modem
+const IMAGE: &str = "modem/images/default/modem.bin";
 const REOPEN: Duration = Duration::from_secs(1);
 const REQUEST_PERIOD: Duration = Duration::from_secs(5);
 
@@ -62,7 +63,7 @@ fn parse_args() -> Result<Option<Args>, lexopt::Error> {
         output: None,
         record: None,
         size: None,
-        firmware: FIRMWARE.into(),
+        firmware: modem_firmware::dir().join(IMAGE),
     };
     let mut parser = lexopt::Parser::from_env();
     while let Some(arg) = parser.next()? {

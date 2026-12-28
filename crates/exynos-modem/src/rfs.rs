@@ -62,10 +62,12 @@ fn nv_name(fid: u32) -> Option<&'static str> {
 
 /// Where a re-rooted carrier config may live, most specific first: the path the
 /// firmware package installs to, then a bare staging directory.
-const CC_ROOTS: &[&str] = &[
-    "/lib/firmware/google/s5400/carrierconfig",
-    "/carrierconfig",
-];
+fn carrier_config_roots() -> [PathBuf; 2] {
+    [
+        modem_firmware::dir().join("carrierconfig"),
+        PathBuf::from("/carrierconfig"),
+    ]
+}
 
 /// Resolve + open an OPEN(path) request read-only, honouring the whitelist.
 ///
@@ -73,7 +75,7 @@ const CC_ROOTS: &[&str] = &[
 /// the string the vendor RIL sends is `/vendor/firmware/carrierconfig`, which
 /// does not exist on a mainline rootfs. The mapping lives here rather than in
 /// the AP's configuration: anything under a `carrierconfig/` component is
-/// re-rooted onto [`CC_ROOTS`]. So the plugin keeps advertising the stock path,
+/// re-rooted onto [`carrier_config_roots`]. So the plugin keeps advertising the stock path,
 /// the frame stays byte-identical to the vendor RIL's, and this daemon is the
 /// only thing that has to know where the files really are.
 fn open_path(path: &str) -> Option<File> {
@@ -89,8 +91,8 @@ fn open_path(path: &str) -> Option<File> {
     const MARKER: &str = "carrierconfig/";
     if let Some(at) = path.rfind(MARKER) {
         let rest = &path[at + MARKER.len()..];
-        for root in CC_ROOTS {
-            if let Ok(f) = File::open(format!("{}/{}", root, rest)) {
+        for root in carrier_config_roots() {
+            if let Ok(f) = File::open(root.join(rest)) {
                 return Some(f);
             }
         }

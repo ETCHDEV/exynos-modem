@@ -464,6 +464,7 @@ version = "0.1.0"
 dependencies = [
  "lexopt",
  "libc",
+ "modem-firmware",
  "prost",
  "prost-build",
  "protox",
@@ -827,11 +828,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "modem-firmware"
+version = "0.1.0"
+
+[[package]]
 name = "modem-log"
 version = "0.1.0"
 dependencies = [
  "lexopt",
  "libc",
+ "modem-firmware",
 ]
 
 [[package]]
